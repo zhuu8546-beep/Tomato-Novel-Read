@@ -2,7 +2,7 @@ name: Build and release
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'release/v*']
     tags: ['v*']
   workflow_dispatch:
 
@@ -16,15 +16,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, target: windows }
-          - { os: macos-15, target: arm64 }
-          - { os: macos-15-intel, target: amd64 }
-    # 主分支使用原生设备做窗口测试。发布时用 Intel Mac 同时交叉构建 ARM 包，避免 ARM 队列长时间阻塞发布。
-    runs-on: ${{ matrix.target == 'arm64' && startsWith(github.ref, 'refs/tags/') && 'macos-15-intel' || matrix.os }}
+          - { os: windows-latest, target: Windows }
+          - { os: macos-15-intel, target: macOS }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
+      # 重新构建时只使用原始标签中的源码，禁止用分支内的代码替换既有发行版。
+      - name: Select exact source revision
+        id: source
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
+            tag="${GITHUB_REF_NAME#release/}"
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+            echo "ref=refs/tags/$tag" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v7
         with:
+          ref: ${{ steps.source.outputs.ref }}
           persist-credentials: false
       - uses: actions/setup-python@v6
         with:
@@ -36,26 +47,32 @@ jobs:
           cache-dependency-path: macos/go.sum
       - name: Check shared interface
         run: node --check ui/reader.js
-      - name: Compile and package
-        run: python tools/build.py ${{ matrix.target }}
-      - name: Verify macOS package and WebKit startup
+      - name: Build Windows x64
+        if: runner.os == 'Windows'
+        run: python tools/build.py windows
+      # 同一台 Mac 构建并签名两个架构，共用 SDK 和模块缓存。
+      - name: Build and verify both macOS packages
         if: runner.os == 'macOS'
         shell: bash
         run: |
           set -euo pipefail
-          cd macos && GOARCH=${{ matrix.target }} CGO_ENABLED=0 go vet ./... && cd ..
-          mkdir -p "$RUNNER_TEMP/reader"
-          ditto -x -k dist/*.zip "$RUNNER_TEMP/reader"
-          app="$RUNNER_TEMP/reader/Tomato-Novel-Read.app"
-          codesign --verify --deep --strict "$app"
-          if [[ "${{ matrix.target }}" == "arm64" && "$(uname -m)" != "arm64" ]]; then
-            test "$(lipo -archs "$app/Contents/MacOS/TomatoNovelRead")" = arm64
-            test "$(lipo -archs "$app/Contents/MacOS/ReaderEngine")" = arm64
-            echo "Verified architecture and signature of Apple Silicon package."
-            exit 0
-          fi
-          "$app/Contents/MacOS/ReaderEngine" --version
-          "$app/Contents/MacOS/TomatoNovelRead" &
+          for arch in arm64 amd64; do
+            (cd macos && GOARCH="$arch" CGO_ENABLED=0 go vet ./...)
+            python3 tools/build.py "$arch"
+            folder="$RUNNER_TEMP/reader-$arch"
+            mkdir -p "$folder"
+            ditto -x -k "dist/Tomato-Novel-Read-macOS-$arch.zip" "$folder"
+            app="$folder/Tomato-Novel-Read.app"
+            codesign --verify --deep --strict "$app"
+            machine="$arch"
+            if [[ "$arch" == amd64 ]]; then machine=x86_64; fi
+            for binary in TomatoNovelRead ReaderEngine; do
+              test "$(lipo -archs "$app/Contents/MacOS/$binary")" = "$machine"
+            done
+            if [[ "$(uname -m)" == "$machine" ]]; then native="$app"; fi
+          done
+          "$native/Contents/MacOS/ReaderEngine" --version
+          "$native/Contents/MacOS/TomatoNovelRead" &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in {1..40}; do
@@ -78,14 +95,11 @@ jobs:
   publish:
     name: Publish binaries
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           path: dist
@@ -94,8 +108,18 @@ jobs:
       - name: Publish stable GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#release/}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists. Keeping the original files."
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/contents/docs/RELEASE.md?ref=$tag" --jq '.content' | base64 --decode > notes.md
           cd dist
+          test -s Tomato-Novel-Read-Windows-x64.exe
+          test -s Tomato-Novel-Read-macOS-arm64.zip
+          test -s Tomato-Novel-Read-macOS-amd64.zip
           sha256sum *.exe *.zip > SHA256SUMS.txt
-          gh release create "$TAG" *.exe *.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --verify-tag --title "Tomato-Novel-Read $TAG" --notes-file ../docs/RELEASE.md
+          gh release create "$tag" *.exe *.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --verify-tag --title "Tomato-Novel-Read $tag" --notes-file ../notes.md

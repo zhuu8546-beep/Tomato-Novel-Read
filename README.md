@@ -134,7 +134,9 @@ python3 tools/build.py arm64
 python3 tools/build.py amd64
 ```
 
-[GitHub Actions](https://github.com/zhuu8546-beep/Tomato-Novel-Read/actions/workflows/release.yml) 在主分支构建各平台并验证 macOS 窗口启动。发布前更新 `ui/reader.js` 中的版本号和 [发布说明](docs/RELEASE.md)，推送对应的 `v主版本.次版本.修订号` 标签后自动创建 Release，并附带三个文件及校验清单。
+[GitHub Actions](https://github.com/zhuu8546-beep/Tomato-Novel-Read/actions/workflows/release.yml) 在主分支构建三个平台的文件。Mac 构建机会检查两种架构和临时签名，并在本机架构上验证 WebKit 窗口启动。
+
+发布前更新 `ui/reader.js` 中的版本号和 [发布说明](docs/RELEASE.md)，推送对应的 `v主版本.次版本.修订号` 标签后自动创建 Release，并附带三个文件及校验清单。如果首次发布中断，维护者可以推送 `release/v主版本.次版本.修订号` 分支，使用最新工作流重新构建原标签的源码。已有发行版不会被覆盖。
 
 ## 项目说明和致谢
 
