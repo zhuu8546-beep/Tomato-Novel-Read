@@ -19,7 +19,8 @@ jobs:
           - { os: windows-latest, target: windows }
           - { os: macos-15, target: arm64 }
           - { os: macos-15-intel, target: amd64 }
-    runs-on: ${{ matrix.os }}
+    # 主分支使用原生设备做窗口测试。发布时用 Intel Mac 同时交叉构建 ARM 包，避免 ARM 队列长时间阻塞发布。
+    runs-on: ${{ matrix.target == 'arm64' && startsWith(github.ref, 'refs/tags/') && 'macos-15-intel' || matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -42,11 +43,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cd macos && go vet ./... && cd ..
+          cd macos && GOARCH=${{ matrix.target }} CGO_ENABLED=0 go vet ./... && cd ..
           mkdir -p "$RUNNER_TEMP/reader"
           ditto -x -k dist/*.zip "$RUNNER_TEMP/reader"
           app="$RUNNER_TEMP/reader/Tomato-Novel-Read.app"
           codesign --verify --deep --strict "$app"
+          if [[ "${{ matrix.target }}" == "arm64" && "$(uname -m)" != "arm64" ]]; then
+            test "$(lipo -archs "$app/Contents/MacOS/TomatoNovelRead")" = arm64
+            test "$(lipo -archs "$app/Contents/MacOS/ReaderEngine")" = arm64
+            echo "Verified architecture and signature of Apple Silicon package."
+            exit 0
+          fi
           "$app/Contents/MacOS/ReaderEngine" --version
           "$app/Contents/MacOS/TomatoNovelRead" &
           pid=$!
@@ -91,4 +98,4 @@ jobs:
         run: |
           cd dist
           sha256sum *.exe *.zip > SHA256SUMS.txt
-          gh release create "$TAG" *.exe *.zip SHA256SUMS.txt --verify-tag --title "Tomato-Novel-Read $TAG" --notes-file ../docs/RELEASE.md
+          gh release create "$TAG" *.exe *.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --verify-tag --title "Tomato-Novel-Read $TAG" --notes-file ../docs/RELEASE.md

@@ -394,6 +394,8 @@ byId('allBooks').onclick=()=>{recentOnly=false;paintShelf();};
 byId('history').onclick=()=>goHome(true);byId('brand').onclick=byId('back').onclick=()=>goHome(false);
 byId('bookForm').onsubmit=e=>{e.preventDefault();openInput();};
 document.addEventListener('keydown',e=>{
+ // 弹窗内的方向键由格式选择框等控件处理，Esc 仅关闭当前弹窗。
+ if(document.querySelector('dialog[open]'))return;
  if(e.target.tagName==='INPUT'||e.altKey||e.ctrlKey||e.metaKey||!book)return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();load(current+(e.key==='ArrowLeft'?-1:1));}
  if(e.key==='Escape')goHome(false);
@@ -413,7 +415,9 @@ function newer(tag){
  for(let i=0;i<3;i++)if(incoming[i]!==current[i])return incoming[i]>current[i];
  return false;
 }
+/** 稳定版号供界面、更新比较和打包校验共用，启动即显示，无需等待联网。 */
 const version='v1.0.0',upgrade=byId('upgrade');
+upgrade.textContent=version+' · 检查更新';
 let available='';
 /** 启动检查完全静默。只在用户点击下载时打开对应平台的正式发行页或安装文件，不自动执行安装程序。 */
 async function checkUpdate(manual){
