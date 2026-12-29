@@ -1,0 +1,94 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: windows }
+          - { os: macos-15, target: arm64 }
+          - { os: macos-15-intel, target: amd64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        if: runner.os == 'macOS'
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: macos/go.sum
+      - name: Check shared interface
+        run: node --check ui/reader.js
+      - name: Compile and package
+        run: python tools/build.py ${{ matrix.target }}
+      - name: Verify macOS package and WebKit startup
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd macos && go vet ./... && cd ..
+          mkdir -p "$RUNNER_TEMP/reader"
+          ditto -x -k dist/*.zip "$RUNNER_TEMP/reader"
+          app="$RUNNER_TEMP/reader/岚页书房.app"
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/ReaderEngine" --version
+          "$app/Contents/MacOS/LanyeReader" &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..40}; do
+            kill -0 "$pid"
+            if test -s "$HOME/Library/Application Support/LanyeReader/reading.json"; then
+              echo "WebKit connected to the local reader."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "WebKit did not initialize" >&2
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reader-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish binaries
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: reader-*
+          merge-multiple: true
+      - name: Publish stable GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd dist
+          sha256sum *.exe *.zip > SHA256SUMS.txt
+          gh release create "$TAG" *.exe *.zip SHA256SUMS.txt --verify-tag --title "岚页书房 $TAG" --notes-file ../docs/RELEASE.md

@@ -1,0 +1,14 @@
+/.build/
+/dist/
+.DS_Store
+Thumbs.db
+__pycache__/
+*.user
+*.tmp
+*.log
+/Books/
+/Catalogs/
+/reading.json*
+/config.yml
+*.jsonl
+.env
