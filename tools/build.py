@@ -1,7 +1,9 @@
 """从固定版本的依赖构建 Windows 单文件版或 macOS 应用包，仅使用 Python 标准库。"""
 from pathlib import Path
 import argparse
+import base64
 import hashlib
+import json
 import os
 import plistlib
 import re
@@ -24,6 +26,8 @@ ASSETS = {
     "webview": ("webview.zip", "ef128016dd1e51c59178c827ed5b8aa3322c57afa8675d930f8109505542ad74"),
 }
 SDK_URL = "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg"
+# 仅在运行时覆盖窗口图标，安装文件和默认主题保留阅读器原图。
+WINDOW_THEMES = ("idea", "vscode", "browser")
 
 
 def dependency(key):
@@ -55,7 +59,26 @@ def prepare():
     ref = os.getenv("GITHUB_REF", "")
     if ref.startswith("refs/tags/") and ref != "refs/tags/v" + version:
         raise ValueError("版本号与 Git 标签不一致")
-    (BUILD / "reader.html").write_text(html.replace("/*SCRIPT*/", code), encoding="utf-8")
+    # 两个宿主都读取同一份离线文档，主题和工具图标不依赖网络。
+    ui = ROOT / "ui"
+    if code.count("/*WORKSPACE*/") != 1:
+        raise ValueError("无法定位主题脚本入口")
+    code = code.replace("/*WORKSPACE*/", (ui / "workspace.js").read_text(encoding="utf-8"))
+    for marker, name in (("/*THEME_STYLES*/", "workspace.css"), ("<!--ICON_SET-->", "icons.svg"),
+                         ("<!--TOOLBARS-->", "workspace.html")):
+        if html.count(marker) != 1:
+            raise ValueError(f"缺少或重复使用了界面入口 {marker}")
+        html = html.replace(marker, (ui / name).read_text(encoding="utf-8"))
+    preview_folder = ui / "previews"
+    previews = {image.stem: base64.b64encode(image.read_bytes()).decode("ascii")
+                for image in sorted(preview_folder.glob("*.png"))}
+    if set(previews) != {"default", "white", "black", *WINDOW_THEMES} or code.count("/*PREVIEWS*/{}") != 1:
+        raise ValueError("阅读主题预览不完整，或缺少预览入口")
+    code = code.replace("/*PREVIEWS*/{}", json.dumps(previews))
+    document = html.replace("/*SCRIPT*/", code)
+    if len(document.encode("utf-16-le")) >= 2 * 1024 * 1024:
+        raise ValueError("页面超过 WebView2 内嵌文档大小限制，请压缩主题预览")
+    (BUILD / "reader.html").write_text(document, encoding="utf-8")
     notices = [ROOT / "LICENSE", *sorted((ROOT / "licenses").glob("*.txt"))]
     combined = "\n\n".join(f"{p.name}\n{p.read_text(encoding='utf-8')}" for p in notices)
     (BUILD / "LICENSES.txt").write_text(combined, encoding="utf-8")
@@ -78,6 +101,7 @@ def windows():
         loader = sdk.extract("runtimes/win-x64/native/WebView2Loader.dll", BUILD)
     args += [f"/resource:{loader},WebView2Loader.dll", f"/resource:{engine},ReaderEngine.exe"]
     args += [f"/resource:{BUILD / name},{name}" for name in ("reader.html", "LICENSES.txt")]
+    args += [f"/resource:ui/window-icons/{theme}.ico,{theme}.ico" for theme in WINDOW_THEMES]
     args += [str(p) for p in sorted((ROOT / "windows").glob("*.cs"))]
     subprocess.run(args, cwd=ROOT, check=True)
     return target
@@ -97,6 +121,8 @@ def macos(arch, version):
     shutil.copyfile(dependency(arch), engine)
     engine.chmod(0o755)
     shutil.copyfile(ROOT / "macos/reader.icns", resources / "reader.icns")
+    for theme in WINDOW_THEMES:
+        shutil.copyfile(ROOT / "ui/window-icons" / f"{theme}.png", resources / f"{theme}.png")
     for name in ("reader.html", "LICENSES.txt"):
         shutil.copyfile(BUILD / name, resources / name)
     info = dict(CFBundleName="Tomato-Novel-Read", CFBundleDisplayName="Tomato-Novel-Read",

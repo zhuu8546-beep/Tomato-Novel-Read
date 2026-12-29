@@ -64,8 +64,8 @@ func menu(app objc.ID) {
 	send(app, "setMainMenu:", bar)
 }
 
-// show 建立可调整尺寸的 WebKit 窗口，URL 仅来自本机阅读服务。注册失败返回错误，退出前清理下载器。
-func show(address string, cleanup func()) error {
+// show 使用本机服务地址与包内资源建立 WebKit 窗口。返回初始化错误，退出时通过 cleanup 回收书库。
+func show(address, resources string, reader *application, cleanup func()) error {
 	pool := send(class("NSAutoreleasePool"), "new")
 	defer send(pool, "drain")
 	app := send(class("NSApplication"), "sharedApplication")
@@ -93,6 +93,9 @@ func show(address string, cleanup func()) error {
 		return errors.New("无法创建 WebKit 窗口")
 	}
 	send(window, "setContentView:", web)
+	reader.mu.Lock()
+	reader.applyAppearance = makeAppearanceHandler(app, window, resources)
+	reader.mu.Unlock()
 	send(window, "center")
 	url := send(class("NSURL"), "URLWithString:", stringObject(address))
 	send(web, "loadRequest:", send(class("NSURLRequest"), "requestWithURL:", url))
@@ -114,7 +117,8 @@ func run() error {
 		return err
 	}
 	binDir := filepath.Dir(binary)
-	markup, err := os.ReadFile(filepath.Join(binDir, "..", "Resources", "reader.html"))
+	resources := filepath.Join(binDir, "..", "Resources")
+	markup, err := os.ReadFile(filepath.Join(resources, "reader.html"))
 	if err != nil {
 		return err
 	}
@@ -139,7 +143,7 @@ func run() error {
 	}
 	cleanup := sync.OnceFunc(func() { cancel(); stop(); reader.export.close(); reader.library.engine.close() })
 	defer cleanup()
-	return show(address, cleanup)
+	return show(address, resources, reader, cleanup)
 }
 
 // main 为启动错误提供系统提示。服务线程不直接操作 AppKit。
@@ -149,5 +153,36 @@ func main() {
 		send(alert, "setMessageText:", stringObject("无法启动Tomato-Novel-Read"))
 		send(alert, "setInformativeText:", stringObject(err.Error()))
 		send(alert, "runModal")
+	}
+}
+
+// makeAppearanceHandler 在主线程预载本机资源，返回供服务调用的外观切换函数。
+// 仅使用固定文件名。缺失图标时使用原图，关闭程序后不会改变磁盘中的应用包。
+func makeAppearanceHandler(app, window objc.ID, resources string) func(string) {
+	original := send(app, "applicationIconImage")
+	icons := make(map[string]objc.ID)
+	for _, theme := range []string{"idea", "vscode", "browser"} {
+		file := stringObject(filepath.Join(resources, theme+".png"))
+		icons[theme] = send(send(class("NSImage"), "alloc"), "initWithContentsOfFile:", file)
+	}
+	light := send(class("NSAppearance"), "appearanceNamed:", stringObject("NSAppearanceNameAqua"))
+	dark := send(class("NSAppearance"), "appearanceNamed:", stringObject("NSAppearanceNameDarkAqua"))
+	return func(theme string) {
+		// 由 HTTP 协程投递到 AppKit 主线程，禁止在工作线程直接改动 Dock 或窗口。
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		pool := send(class("NSAutoreleasePool"), "new")
+		defer send(pool, "drain")
+		icon := icons[theme]
+		if icon == 0 {
+			icon = original
+		}
+		appearance := light
+		if theme == "black" || theme == "idea" || theme == "vscode" {
+			appearance = dark
+		}
+		const onMain = "performSelectorOnMainThread:withObject:waitUntilDone:"
+		send(app, onMain, objc.RegisterName("setApplicationIconImage:"), icon, false)
+		send(window, onMain, objc.RegisterName("setAppearance:"), appearance, false)
 	}
 }

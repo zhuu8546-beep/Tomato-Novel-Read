@@ -18,7 +18,8 @@ jobs:
         include:
           - { os: windows-latest, target: Windows }
           - { os: macos-15-intel, target: macOS }
-    runs-on: ${{ matrix.os }}
+    # 主分支在 Apple 芯片上启动应用，发行标签在 Intel 上启动。两端都检查两个架构的签名和可执行文件。
+    runs-on: ${{ github.ref == 'refs/heads/main' && matrix.target == 'macOS' && 'macos-latest' || matrix.os }}
     timeout-minutes: 15
     steps:
       # 重新构建时只使用原始标签中的源码，禁止用分支内的代码替换既有发行版。
@@ -46,7 +47,9 @@ jobs:
           go-version: '1.26.x'
           cache-dependency-path: macos/go.sum
       - name: Check shared interface
-        run: node --check ui/reader.js
+        run: |
+          node --check ui/reader.js
+          node --check ui/workspace.js
       - name: Build Windows x64
         if: runner.os == 'Windows'
         run: python tools/build.py windows
@@ -78,7 +81,10 @@ jobs:
           for i in {1..40}; do
             kill -0 "$pid"
             if test -s "$HOME/Library/Application Support/TomatoNovelRead/reading.json"; then
-              echo "WebKit connected to the local reader."
+              # 初始化后页面还要投递原生窗口外观请求，等待它完成再确认进程存活。
+              sleep 3
+              kill -0 "$pid"
+              echo "WebKit connected to the local reader on $(uname -m)."
               exit 0
             fi
             sleep 1

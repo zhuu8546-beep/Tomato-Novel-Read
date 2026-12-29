@@ -89,24 +89,6 @@ section p{font:var(--size)/1.95 var(--serif);margin:.68em 0;text-indent:2em;over
 @keyframes turn{to{transform:rotate(360deg)}}
 @media(max-width:950px){.wrap{padding:28px}.hero{padding:26px}.bookForm{width:76%}aside{width:244px}.tools{gap:4px;padding:0 10px}.bottom{gap:4px;padding:0 6px}.libraryBar{gap:18px}header{padding:0 18px;gap:12px}}
 @media(max-width:760px){aside{width:220px}.bookForm{width:85%}.tools .divider{display:none}#currentName{display:none}#progress{font-size:12px}.tab{font-size:16px}}
-/* 各主题共享结构和交互。IDE 风格使用等宽字体及工具栏，浏览器风格为浅蓝色标签页。 */
-:root[data-theme=white]{--bg:#fff;--paper:#fff;--bar:#fff;--soft:#f4f5f6;--line:#e5e7eb;--text:#17191c}
-:root[data-theme=black]{--bg:#080808;--paper:#090909;--bar:#101010;--soft:#202020;--text:#d2d2d2;--line:#2a2a2a}
-:root[data-theme=idea]{--bg:#2b2b2b;--bar:#3c3f41;--paper:#2b2b2b;--soft:#45494a;--line:#515151;--muted:#a0a3aa;--text:#a9b7c6;--red:#ffab58;--strong:#ffb776;--active:#22466f;--green:#87b479}
-:root[data-theme=vscode]{--bg:#1e1e1e;--bar:#252526;--paper:#1e1e1e;--text:#d4d4d4;--line:#3c3c3c;--soft:#333;--muted:#aaa;--red:#57b8ff;--strong:#9cdcfe;--active:#094771;--green:#6dbca3}
-:root:is([data-theme=idea],[data-theme=vscode]){--serif:Consolas,Menlo,'Microsoft YaHei',monospace}
-:root:is([data-theme=idea],[data-theme=vscode]) :is(.tools,.bottom,.item,#bookTitle,section h2){font-family:var(--serif)}
-:root:is([data-theme=idea],[data-theme=vscode]) section p{text-indent:0;margin:.36em 0;line-height:1.8}
-:root:is([data-theme=idea],[data-theme=vscode]) section h2{color:var(--strong)}
-:root[data-theme=idea] .bottom{background:#3c3f41}
-:root[data-theme=vscode] .bottom,:root[data-theme=vscode] .bottom button{background:#007acc;color:white}
-:root[data-theme=browser]{--bar:#eef3fd;--paper:white;--soft:#e2ecfc;--bg:#f3f6fc;--active:#d5e5ff;--strong:#154698;--red:#1a66c5;--green:#2677d6;--line:#d8e0ee;--serif:'Microsoft YaHei UI','PingFang SC',sans-serif}
-:root[data-theme=browser] #currentName{background:var(--bar);border-radius:30px;flex:auto;padding:6px 18px}
-:root[data-theme=browser] .item{border-radius:22px}
-#themes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-#themes button{flex-direction:column;border:1px solid var(--line);padding:9px}
-#themes button.selected{box-shadow:0 0 0 2px var(--red);color:var(--red)}
-#themes span{border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:600;height:55px;width:100%;border-left:10px solid var(--line)}
 dialog{width:min(440px,92vw);border-radius:17px;background:var(--paper);color:var(--text);border:1px solid var(--line);padding:24px;box-shadow:0 20px 80px #0002}
 dialog::backdrop{background:#10192362}
 dialog h3{margin-bottom:18px}dialog .flex{margin:12px 0}
@@ -118,9 +100,12 @@ progress{width:100%;accent-color:var(--green)}
 header button{padding:7px 8px}
 @media(max-width:920px){header{gap:6px;padding:0 12px}header button{font-size:13px}header .brand{font-size:16px}header .divider{display:none}header button .i{display:none}}
 @media(max-width:860px){.brand{font-size:0!important}#backGroup{gap:0}#theme{padding:0 7px}}
+/*THEME_STYLES*/
 </style>
 </head><body>
-<header>
+<!--ICON_SET-->
+<!--TOOLBARS-->
+<header id="classicHeader">
 <button aria-label="Tomato-Novel-Read" class="brand" id="brand" title="回到书架">
 <svg viewBox="0 0 48 48" width="36" height="36" aria-hidden="true"><path fill="#c64b30" d="M23 11C-1 1-6 44 23 45C53 46 51 4 23 11Z"/><path fill="#477560" d="M24 13Q12 12 12 4Q23 3 24 9Q27 0 38 2Q36 10 25 13Z"/><path fill="#fff7e6" d="M10 18Q17 17 23 22V37Q18 33 10 33ZM38 18Q31 17 25 22V37Q30 33 38 33Z"/></svg>Tomato-Novel-Read</button>
 <div class="flex" id="backGroup" hidden><i class="divider"></i><button id="back" data-symbol="books">书架</button></div>
@@ -130,7 +115,13 @@ header button{padding:7px 8px}
 <button id="download" hidden>下载</button>
 <button id="theme" title="选择主题" data-symbol="sun">主题</button>
 </header>
-<main id="home"><div class="wrap">
+<main id="home"><div id="welcomePanel" class="forEditor">
+  <div class="explorerHeading"><span id="welcomeLabel"></span><button data-action="new" data-tool="new" title="打开新书"></button></div>
+  <button class="deskChoice" data-action="shelf" data-tool="books">本地书架</button>
+  <button class="deskChoice" data-action="history" data-tool="history">最近读过</button>
+  <div id="recentHeading">最近打开</div><div id="recentFiles"></div>
+  <button class="deskChoice" data-action="storage" data-tool="storage">打开数据目录</button>
+</div><div class="startContent"><div id="welcomeTab" class="forEditor"><span data-tool="mark"></span>欢迎</div><div class="wrap">
 <div class="hero">
 <svg aria-hidden="true" viewBox="0 0 650 214" preserveAspectRatio="xMaxYMax slice">
 <defs>
@@ -148,28 +139,42 @@ header button{padding:7px 8px}
 <g opacity=".9"><use href="#pine" transform="translate(576 158) scale(.9)"/><use href="#pine" transform="translate(599 159) scale(1.6)"/><use href="#pine" transform="translate(624 148) scale(1.1)"/><use href="#pine" transform="translate(538 182) scale(.9)"/><use href="#pine" transform="translate(557 178) scale(1.3)"/></g>
 <path d="M352 68q9 0 14 7q1 -8 12 -13M314 53q7 -1 12 4q3 -6 10 -7M369 39q7 0 10 4q3 -6 9 -7" stroke="#52695d" stroke-width="2" fill="none"/>
 <path d="M487 161v-21h-4l12 -6v-7h-7l11 -6v-6l5 -7l5 7v6l11 6h-7v7l12 6h-6v19Z" fill="#688573"/></g></svg>
-<h1>打开一本书</h1>
+<div id="welcomeName">Tomato-Novel-Read</div><h1>打开一本书</h1>
 <form class="bookForm" id="bookForm"><span data-symbol="search"></span><input id="bookId" autocomplete="off" spellcheck="false" aria-label="书籍 ID、链接或分享文案" placeholder="输入小说 ID，或粘贴链接、分享文案"><button class="primary" id="openButton">开始阅读</button></form>
 <button id="again" hidden><b>继续阅读</b><span class="ellipsis"></span><i data-symbol="right"></i></button>
 </div>
 <div class="flex libraryBar"><button class="tab selected" id="allBooks">本地书架</button><button class="tab" id="recent">最近读过</button><span class="spacer"></span><label class="flex filter"><i data-symbol="search"></i><input id="filterBooks" placeholder="搜索书名或作者" aria-label="搜索书名或作者"></label></div>
 <div id="shelf"><div class="empty busy">正在整理本地书架</div></div>
-</div></main>
+</div></div></main>
 <main id="reader" hidden>
 <aside id="aside">
+<div class="explorerHeading forEditor"><span id="panelName"></span>
+  <button data-action="new" data-tool="new" title="打开新书"></button>
+  <button data-action="reload" data-tool="reload" title="刷新目录"></button>
+  <button data-action="locate" data-tool="locate" title="定位当前章"></button>
+  <button data-action="sort" data-tool="sort" title="切换目录顺序"></button>
+</div>
 <div class="sideHead"><h3 id="bookTitle" class="ellipsis"></h3><p class="quiet ellipsis" id="bookInfo"></p>
 <div class="flex"><label class="flex filter" id="filterChapters"><i data-symbol="search"></i><input placeholder="搜索章名或序号" aria-label="搜索章节" id="query"></label><button data-symbol="sort" class="square" id="sort" title="倒序"></button></div></div>
+<button id="treeRoot" class="forEditor" data-action="collapse" aria-expanded="true"><span data-tool="down"></span><span data-tool="folder"></span><span id="treeTitle" class="ellipsis"></span></button>
+<button id="treeGroup" class="forEditor" data-action="collapse" aria-expanded="true"><span data-tool="down"></span><span data-tool="folder"></span>正文<span id="treeCount"></span></button>
 <div id="toc"></div>
 <footer class="flex"><button data-symbol="locate" id="locate">当前章</button><button data-symbol="reload" id="reload">刷新目录</button></footer>
 </aside>
 <div id="page">
-<div class="tools"><button id="toggle" title="展开或收起目录" data-symbol="list">目录</button><span id="currentName" class="ellipsis"></span><span class="spacer"></span>
+<div class="tools"><div id="editorTabs" class="forEditor fileTabs"></div><button id="toggle" title="展开或收起目录" data-symbol="list">目录</button><span id="currentName" class="ellipsis"></span><span class="spacer"></span>
 <button id="minus" title="减小字号">A−</button><span id="font"></span><button id="plus" title="增大字号">A+</button>
 <i class="divider"></i><label id="auto" title="向下滚动至章末时自动续接后文"><input type="checkbox" id="autoNext">自动下一章</label></div>
-<div id="scroll" tabindex="0" role="region" aria-label="正文"><article id="article"></article><div id="more"></div></div>
-<footer class="flex bottom"><button id="prev" data-symbol="left">上一章</button><div id="progress"></div><button id="next">下一章<i data-symbol="right"></i></button></footer>
+<div id="breadcrumbs" class="vscodeOnly"><button data-action="shelf" class="ellipsis" id="crumbBook"></button><span data-tool="right"></span><button data-action="locate">正文</button><span data-tool="right"></span><span data-tool="chapter"></span><span class="ellipsis" id="crumbFile"></span></div>
+<div id="documentBody"><div id="scroll" tabindex="0" role="region" aria-label="正文"><article id="article"></article><div id="more"></div></div>
+<div id="overview" hidden><canvas id="overviewText" aria-hidden="true"></canvas><div id="visiblePart"></div><input id="overviewSeek" type="range" min="0" max="1000" aria-label="通过缩略图滚动正文"></div></div>
+<footer class="flex bottom">
+<button class="forEditor" id="statusPath" data-action="locate" title="在目录中定位当前章"><span data-tool="branch"></span><span class="ellipsis" id="pathText"></span></button><button id="prev" data-symbol="left">上一章</button><div id="progress"></div><button id="next">下一章<i data-symbol="right"></i></button>
+<span class="forEditor" id="lineInfo"></span><span class="forEditor encoding">UTF-8</span><span class="forEditor" id="fileType"></span>
+<button class="forEditor" data-action="upgrade" data-tool="bell" title="检查更新"></button></footer>
 </div></main>
-<dialog id="palette"><h3>阅读主题</h3><div id="themes"></div><footer><button onclick="this.closest('dialog').close()">关闭</button></footer></dialog>
+<dialog id="palette" aria-labelledby="paletteTitle"><h3 id="paletteTitle">阅读主题</h3><div id="themes"></div>
+<footer><button id="storage" title="打开保存阅读记录、偏好与缓存的文件夹" data-tool="storage">打开数据目录</button><span class="spacer"></span><button onclick="this.closest('dialog').close()">关闭</button></footer></dialog>
 <dialog id="exportBox">
 <h3>下载小说</h3><p id="exportTitle" class="ellipsis"></p>
 <div class="flex"><select id="format" aria-label="下载格式"><option value="txt">TXT 纯文本</option><option value="epub">EPUB 电子书</option><option value="pdf">PDF 文档</option><option value="bulk_txt">分章 TXT 文件夹</option></select></div>

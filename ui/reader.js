@@ -62,6 +62,8 @@ let shelf=[],recentOnly=false,book=null,current=-1,descending=false;
 /** 版本号隔离过期的联网结果，防止快速切换目录或返回书架后出现上一章内容。 */
 let generation=0,busy=false,opening=false,scrollTimer,saveTimer,layoutTimer,loadingError=false;
 let selected=null,buttons=[],lastAnchor=null;
+/** 仅在正文向下移动时自动续章，恢复段落和布局变化引起的滚动不算主动翻页。 */
+let previousScrollTop=0;
 const orderedHistory=()=>Object.values(state.history).sort((a,b)=>b.at-a.at);
 const limit=(n,min,max)=>Math.max(min,Math.min(n,max));
 /** 只持久化用户进度与阅读设置，合并连续滚动事件。失败时显示实际错误，不静默丢失。 */
@@ -72,14 +74,17 @@ function persist(now=false){
 }
 /** 设置配色、字号、自动续章和目录可见性。限制字号避免极端设置使正文无法阅读。 */
 function preferences(){
- state.size=limit(+state.size||22,16,36);
- const theme=state.theme||(state.dark?'black':'default');
+ const requested=state.theme||(state.dark?'black':'default');
+ const theme=themes.some(([key])=>key===requested)?requested:'default';
+ const editor=isEditor(theme);
+ const size=limit(editor?(+state.editorSize||16):(+state.size||22),editor?12:16,36);
  document.documentElement.dataset.theme=theme;
  document.documentElement.classList.toggle('dark',['black','idea','vscode'].includes(theme));
- document.documentElement.style.setProperty('--size',state.size+'px');
- byId('font').textContent=state.size;byId('minus').disabled=state.size<=16;byId('plus').disabled=state.size>=36;
+ document.documentElement.style.setProperty('--size',size+'px');
+ byId('font').textContent=size;byId('minus').disabled=size<=(editor?12:16);byId('plus').disabled=size>=36;
  byId('autoNext').checked=state.auto;byId('aside').hidden=state.hideToc;
  byId('theme').title='选择阅读主题';
+ refreshWorkspace();
 }
 /** 读取本地书架概览，补入尚未有封面的阅读记录。没有本地书籍时保留输入入口。 */
 async function listShelf(){
@@ -89,6 +94,7 @@ async function listShelf(){
 /** 重绘书架，支持按阅读时间、书名、作者或 ID 筛选；缺失的封面显示图标。 */
 function paintShelf(){
  const history=orderedHistory(),latest=history[0],again=byId('again'),box=byId('shelf');
+ renderRecentFiles(history);
  again.hidden=!latest;
  if(latest){
   again.querySelector('span').textContent='《'+latest.title+'》 · '+latest.chapter;
@@ -104,7 +110,10 @@ function paintShelf(){
  for(const item of entries){
   if(![item.title,item.author,item.id].join(' ').toLowerCase().includes(term))continue;
   const card=element('button','','book'),cover=element('span','','cover'),details=element('span','','bookInfo');
-  cover.append(icon('books'));
+  // 项目列表和新标签页以书名首字区分书籍。普通书架优先保留本地封面。
+  if(activeTheme()==='vscode')cover.append(toolIcon('folder'));
+  else if(activeTheme()==='browser'||activeTheme()==='idea')cover.textContent=Array.from(item.title||'书')[0];
+  else cover.append(icon('books'));
   if(item.cover){
    const image=element('img');image.alt='';image.src=item.cover;image.onerror=()=>image.remove();cover.append(image);
   }
@@ -123,7 +132,7 @@ function goHome(toHistory){
  byId('download').hidden=!exportStatus.running&&!exportStatus.output;
  byId('openButton').disabled=false;byId('openButton').textContent='开始阅读';
  recentOnly=toHistory;byId('filterBooks').value='';article.replaceChildren();toc.replaceChildren();
- byId('home').scrollTop=0;paintShelf();listShelf();
+ byId('home').scrollTop=0;byId('bookId').value='';refreshWorkspace();paintShelf();listShelf();
 }
 /** 提取数字书号、书籍参数或允许的短链。保留字符串精度，忽略分享用户、设备和章节标识。 */
 function parseId(raw){
@@ -149,8 +158,8 @@ async function openInput(){
  }catch(error){if(token===generation)notice('短链接解析失败，请检查网络或粘贴展开后的链接。');}
  finally{if(!opening){button.disabled=false;button.textContent='开始阅读';}}
 }
-/** 按书籍 ID 请求目录。有历史时先匹配章节 ID，再回退序号。网络失败时保留当前界面。 */
-async function openBook(id){
+/** 按字符串书号请求目录。可选指定章序与标签页段落，默认优先恢复章节 ID。失败保留当前界面并提示。 */
+async function openBook(id,requestedPosition=null,tabLocation=null){
  if(opening)return;
  if(!id){notice('请输入数字书籍 ID，或粘贴含书籍 ID 的详情页链接。');byId('bookId').focus();return;}
  if(book)record();
@@ -160,7 +169,10 @@ async function openBook(id){
  try{
   const result=await call('open',{id});
   if(token!==generation)return;
+  // 切书或刷新时，旧正文不能被记作新书的阅读进度。
+  article.replaceChildren();more.replaceChildren();
   book=result;current=-1;busy=false;lastAnchor=null;descending=false;
+  resetExplorer();refreshWorkspace();
   byId('download').hidden=false;
   byId('reader').hidden=false;byId('home').hidden=true;byId('backGroup').hidden=false;
   byId('bookTitle').textContent=book.title;byId('bookTitle').title=book.title+' · '+book.id;
@@ -171,7 +183,10 @@ async function openBook(id){
   const mark=state.history[id];
   let pos=mark?.key ? book.chapters.findIndex(c=>c.id===mark.key):-1;
   if(pos<0)pos=limit(mark?.position||0,0,book.chapters.length-1);
-  load(pos,false,mark);
+  if(Number.isInteger(requestedPosition)){
+   const target=limit(requestedPosition,0,book.chapters.length-1);
+   load(target,false,tabLocation||(target===pos?mark:null));
+  }else load(pos,false,mark);
  }catch(error){if(token===generation)notice(error.message);}
  finally{
   opening=false;byId('reload').disabled=false;byId('openButton').disabled=false;byId('openButton').textContent='开始阅读';
@@ -186,7 +201,8 @@ function drawToc(){
  if(/^\d+$/.test(query)&&+query>0&&+query<=indexes.length)indexes=[+query-1];
  else if(query)indexes=indexes.filter(i=>book.chapters[i].title.toLowerCase().includes(query));
  for(const i of indexes){
-  const title=book.chapters[i].title,node=element('button',title,'item ellipsis');
+  const title=book.chapters[i].title,node=element('button','','item ellipsis');
+  fillChapterRow(node,title);
   node.title=(i+1)+' / '+book.chapters.length+'　'+title;node.dataset.index=i;
   buttons[i]=node;fragment.append(node);
  }
@@ -225,6 +241,11 @@ function restore(mark){
  if(!mark)return;
  const section=article.querySelector('section[data-index="'+Number(mark.position)+'"]');
  if(!section)return;
+ // 章首存在主题特有的顶部留白。切换布局时以整章顶部为基准，避免标题逐次上移。
+ if(!mark.paragraph&&!mark.fraction){
+  viewport.scrollTop+=section.getBoundingClientRect().top-viewport.getBoundingClientRect().top;
+  return;
+ }
  const node=section.children[limit(mark.paragraph||0,0,section.children.length-1)];
  const box=node.getBoundingClientRect();
  viewport.scrollTop+=box.top-viewport.getBoundingClientRect().top+(mark.offset||0)*box.height;
@@ -239,6 +260,7 @@ function record(){
  byId('currentName').textContent=part.title;
  byId('prev').disabled=current<=0;byId('next').disabled=current>=book.chapters.length-1;
  byId('progress').textContent=(current+1)+' / '+book.chapters.length+' 章　·　本章 '+Math.round(mark.fraction*100)+'%';
+ updateChapterChrome(mark);
  state.history[book.id]={...mark,id:book.id,title:book.title,author:book.author,key:part.id,chapter:part.title,at:Date.now()};
 }
 /** 供桌面关闭事件读取最新位置。页面尚未显示正文时原样保留上一次有效状态。 */
@@ -264,7 +286,8 @@ async function load(position,append=false,mark=null){
   byId('currentName').textContent=book.chapters[position].title;
   byId('progress').textContent=(position+1)+' / '+book.chapters.length+' 章';
   byId('prev').disabled=position===0;byId('next').disabled=position===book.chapters.length-1;
-  viewport.scrollTop=0;
+  viewport.scrollTop=0;previousScrollTop=0;
+  updateChapterChrome({position,paragraph:0});
  }
  more.replaceChildren(element('span',append?'正在加载下一章…':'正在读取正文…','busy empty'));
  // 在线章节的响应时间受书源影响，慢请求期间仍允许改选其他章节。
@@ -277,9 +300,13 @@ async function load(position,append=false,mark=null){
   if(token!==generation)return;
   if(append&&!state.auto){footer();return;}
   const chapter=book.chapters[position];chapter.id=result.id;chapter.title=result.title;
-  if(buttons[position])buttons[position].textContent=chapter.title;
+  if(buttons[position])fillChapterRow(buttons[position],chapter.title);
   const section=element('section');section.dataset.index=position;section.append(element('h2',chapter.title));
-  for(const paragraph of result.paragraphs)section.append(element('p',paragraph));
+  for(const paragraph of result.paragraphs){
+   const line=element('p',paragraph);
+   if(/^[“「『]/.test(paragraph.trim()))line.className='dialogue';
+   section.append(line);
+  }
   const before=append?anchor():null;
   article.append(section);
   if(article.children.length>5&&before&&+article.firstElementChild.dataset.index<before.position)article.firstElementChild.remove();
@@ -290,7 +317,8 @@ async function load(position,append=false,mark=null){
    if(mark)restore({...mark,position});
    viewport.focus({preventScroll:true});
   }
-  record();persist();
+  previousScrollTop=viewport.scrollTop;
+  record();persist();scheduleOverview();
  }catch(error){
   if(token!==generation)return;
   loadingError=true;
@@ -308,48 +336,39 @@ function maybeAppend(){
 }
 /** 改变字号或侧栏宽度前后使用同一阅读锚点，防止换行导致跳页。 */
 function relayout(){
- const mark=lastAnchor||anchor();preferences();restore(mark);record();focusChapter(true);persist(true);
+ const mark=anchor()||lastAnchor;
+ preferences();restore(mark);previousScrollTop=viewport.scrollTop;
+ record();focusChapter(true);persist(true);scheduleOverview();
 }
 viewport.addEventListener('scroll',()=>{
  clearTimeout(scrollTimer);scrollTimer=setTimeout(()=>{record();persist();},90);
- maybeAppend();
+ const movingDown=viewport.scrollTop>previousScrollTop;
+ previousScrollTop=viewport.scrollTop;
+ if(movingDown)maybeAppend();
+ positionOverview();
 });
 viewport.addEventListener('wheel',e=>{if(e.deltaY>0)maybeAppend();},{passive:true});
 window.addEventListener('resize',()=>{
- clearTimeout(layoutTimer);layoutTimer=setTimeout(()=>{restore(lastAnchor);record();},100);
+ clearTimeout(layoutTimer);layoutTimer=setTimeout(()=>{restore(lastAnchor);previousScrollTop=viewport.scrollTop;record();scheduleOverview();},100);
 });
 toc.onclick=e=>{const node=e.target.closest('[data-index]');if(node)load(+node.dataset.index);};
-byId('query').oninput=drawToc;
+byId('query').oninput=()=>{expandTree(true);drawToc();};
 byId('query').onkeydown=e=>{if(e.key==='Enter')toc.querySelector('button')?.click();};
-byId('locate').onclick=()=>{byId('query').value='';drawToc();};
+byId('locate').onclick=()=>{byId('query').value='';expandTree(true);drawToc();};
 byId('sort').onclick=()=>{descending=!descending;drawToc();};
 byId('reload').onclick=()=>openBook(book.id);
 byId('prev').onclick=()=>load(current-1);byId('next').onclick=()=>load(current+1);
-byId('minus').onclick=()=>{state.size-=2;relayout();};byId('plus').onclick=()=>{state.size+=2;relayout();};
+byId('minus').onclick=()=>changeSize(-1);byId('plus').onclick=()=>changeSize(1);
 byId('toggle').onclick=()=>{state.hideToc=!state.hideToc;relayout();};
 byId('autoNext').onchange=e=>{state.auto=e.target.checked;persist(true);maybeAppend();};
-/** 主题定义依次为持久化键、显示名称、背景与前景色。旧版夜间模式迁移为黑色。 */
-const themes=[
- ['default','默认','#f8f7f2','#19695c'],['white','白色','#fff','#17191c'],['black','黑色','#090909','#ddd'],
- ['idea','IDEA','#2b2b2b','#ffab58'],['vscode','VS Code','#1e1e1e','#70c4ff'],['browser','浏览器','#e5eeff','#154698']
-];
-byId('theme').onclick=()=>{
- const grid=byId('themes');grid.replaceChildren();
- for(const [key,label,background,color] of themes){
-  const button=element('button',label),sample=element('span','Aa 文');
-  sample.style.background=background;sample.style.color=color;button.prepend(sample);
-  button.classList.toggle('selected',document.documentElement.dataset.theme===key);
-  button.onclick=()=>{state.theme=key;byId('palette').close();relayout();};
-  grid.append(button);
- }
- byId('palette').showModal();
-};
+/*WORKSPACE*/
 /** 导出任务由用户明确发起，离开阅读页时保留当前任务的进度及输出入口。 */
 let exportStatus={},exportTitle='',pollTimer;
 const exportControls=['format','first','last'];
 /** 更新当前任务的展示，完成后显示输出目录，原书和进度不受影响。 */
 function displayExport(status){
  exportStatus=status;
+ syncExportTools();
  const running=status.running,meter=byId('meter');
  meter.hidden=!running;meter.max=status.total||1;meter.value=status.saved||0;
  byId('folder').hidden=!status.output;
@@ -416,7 +435,7 @@ function newer(tag){
  return false;
 }
 /** 稳定版号供界面、更新比较和打包校验共用，启动即显示，无需等待联网。 */
-const version='v1.0.0',upgrade=byId('upgrade');
+const version='v1.1.0',upgrade=byId('upgrade');
 upgrade.textContent=version+' · 检查更新';
 let available='';
 /** 启动检查完全静默。只在用户点击下载时打开对应平台的正式发行页或安装文件，不自动执行安装程序。 */
@@ -434,6 +453,7 @@ async function checkUpdate(manual){
  }catch{ /* 版本服务不可达时不影响正常阅读。 */ }
  finally{
   upgrade.disabled=false;upgrade.textContent=available?'下载新版 '+available:version+' · 检查更新';
+  byId('updateBadge').hidden=!available;byId('updateBadge').textContent=upgrade.textContent;
  }
 }
 upgrade.onclick=()=>checkUpdate(true);

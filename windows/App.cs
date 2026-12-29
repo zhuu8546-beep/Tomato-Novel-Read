@@ -115,7 +115,9 @@ internal sealed class ReaderWindow:Form
     internal ReaderWindow(Library service)
     {
         library=service; Text="Tomato-Novel-Read";
-        Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        appearance=new WindowAppearance(this);
+        Disposed+=(sender,args)=>appearance.Dispose();
         StartPosition=FormStartPosition.CenterScreen;
         Rectangle area=Screen.PrimaryScreen.WorkingArea;
         float scale;
@@ -189,11 +191,16 @@ internal sealed class ReaderWindow:Form
                 case "resolve": value=await Links.Resolve(request.Get("url"));break;
                 case "version": value=await Links.Version();break;
                 case "download": Links.Download();break;
+                case "appearance": appearance.Apply(request.Get("theme"));break;
                 case "save": SaveState(request.Get("state"));break;
                 case "shelf": value=await Task.Run(()=>library.Shelf());break;
                 case "progress": value=library.Export.Status();break;
                 case "export": value=library.Export.Start(Data.Id(id),request.Get("format"),Int32.Parse(request.Get("first")),Int32.Parse(request.Get("last")));break;
                 case "folder": library.Export.OpenFolder();break;
+                // 仅打开本程序自己的数据目录，路径完全由桌面端决定。
+                case "storage":
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(App.Root){UseShellExecute=true});
+                    break;
                 case "open": value=await Task.Run(()=>library.Open(Data.Id(id)));break;
                 case "read":
                     int pos=Int32.Parse(request.Get("position"));
@@ -224,4 +231,7 @@ internal sealed class ReaderWindow:Form
         catch(Exception){/* 进度在滚动结束时也已独立保存，关闭阶段故障不覆盖上次有效记录。 */}
         finally{BeginInvoke((Action)Close);}
     }
+
+    /// <summary>当前窗口专属的标题栏与图标管理器，关闭时释放所有图标句柄。</summary>
+    private readonly WindowAppearance appearance;
 }

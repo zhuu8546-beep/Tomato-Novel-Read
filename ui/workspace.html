@@ -1,0 +1,60 @@
+<!-- 以下控件只切换应用自己的阅读操作，书架、目录和正文仍然共用。 -->
+<nav id="editorHeader" class="forEditor" aria-label="编辑器工具栏">
+  <button class="vscodeOnly logoControl" data-action="shelf" data-tool="mark" title="回到书架"></button>
+  <button class="ideaOnly" data-menu="all" data-tool="menu" title="主菜单"></button>
+  <div class="vscodeOnly menuLabels">
+    <button data-menu="file">文件</button><button data-menu="view">查看</button>
+    <button data-menu="go">转到</button><button data-menu="help">帮助</button>
+  </div>
+  <button class="ideaOnly projectButton" data-menu="file">
+    <span id="projectBadge"></span><b id="projectName" class="ellipsis"></b><span data-tool="down"></span>
+  </button>
+  <button class="ideaOnly navigationMenu" data-menu="go" title="章节导航"><span data-tool="branch"></span><span id="branchName"></span><span data-tool="down"></span></button>
+  <div class="navigationGroup">
+    <button data-action="prev" data-tool="back" title="上一章"></button>
+    <button data-action="next" data-tool="forward" title="下一章"></button>
+    <button class="vscodeOnly" id="commandCenter" data-action="search" title="搜索章节或书架"><span data-tool="search"></span><span class="ellipsis" id="commandText"></span></button>
+  </div>
+  <div class="editorActions">
+    <button class="ideaOnly" id="runAction" data-action="continue" title="继续阅读"><span data-tool="run"></span><span>继续阅读</span></button>
+    <button class="ideaOnly" data-action="search" data-tool="search" title="搜索章节或书架"></button>
+    <button data-action="sidebar" data-tool="sidebar" title="切换侧栏"></button>
+    <button class="vscodeOnly" data-action="minimap" data-tool="minimap" title="切换正文缩略图"></button>
+    <button class="themeEntry" data-action="theme" title="选择阅读主题"><span data-tool="theme"></span><span>主题</span></button>
+    <button class="ideaOnly" data-menu="view" data-tool="settings" title="外观和设置"></button>
+  </div>
+</nav>
+<nav id="activityBar" class="forEditor" aria-label="工具窗口">
+  <button data-action="sidebar" data-tool="files" title="项目目录"></button>
+  <button data-action="search" data-tool="search" title="搜索"></button>
+  <button data-action="shelf" data-tool="books" title="本地书架"></button>
+  <button data-action="history" data-tool="history" title="阅读历史"></button>
+  <button data-action="download" data-tool="download" title="下载"></button>
+  <span class="spacer"></span>
+  <button data-action="storage" data-tool="storage" title="打开数据目录"></button>
+  <button data-menu="all" data-tool="settings" title="管理"></button>
+</nav>
+<nav id="browserHeader" class="browserOnly" aria-label="浏览器工具栏">
+  <div class="tabStrip">
+    <button data-menu="go" data-tool="down" title="章节导航"></button>
+    <div id="browserTabs" class="fileTabs"></div>
+    <button data-action="new" title="新建阅读标签页" data-tool="add"></button>
+  </div>
+  <div class="addressBar">
+    <button data-action="prev" title="上一章" data-tool="back"></button>
+    <button data-action="next" title="下一章" data-tool="forward"></button>
+    <button data-action="reload" title="刷新目录或书架" data-tool="reload"></button>
+    <button data-action="shelf" title="回到书架" data-tool="books"></button>
+    <form id="addressForm">
+      <button type="button" data-menu="view" title="阅读设置" data-tool="run"></button>
+      <input id="address" aria-label="阅读地址，可输入书籍 ID、链接或分享文案" placeholder="输入书籍 ID、链接或分享文案" autocomplete="off" spellcheck="false">
+      <button type="submit" title="打开书籍" data-tool="forward"></button>
+    </form>
+    <button data-action="download" data-tool="download" title="下载"></button>
+    <button data-action="history" data-tool="history" title="阅读历史"></button>
+    <button class="themeEntry" data-action="theme" title="选择阅读主题"><span data-tool="theme"></span><span>主题</span></button>
+    <button data-menu="all" data-tool="more" title="更多操作"></button>
+  </div>
+</nav>
+<dialog id="commandMenu" aria-label="阅读操作"></dialog>
+<button id="updateBadge" data-action="upgrade" hidden></button>

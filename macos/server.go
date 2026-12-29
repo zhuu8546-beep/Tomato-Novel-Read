@@ -24,15 +24,17 @@ type request struct {
 	First, Last                 int
 	Seq, Action, ID, State, URL string
 	Position                    int
+	Theme                       string // 固定主题键，不接受图标文件路径。
 }
 
 // application 连接系统 WebKit 与书库。更新地址只来自受信任的 GitHub 发布信息。
 type application struct {
-	export   exporter
-	library  *library
-	progress string
-	mu       sync.Mutex
-	download string
+	export          exporter
+	library         *library
+	progress        string
+	mu              sync.Mutex
+	download        string
+	applyAppearance func(string) // 主线程完成窗口初始化后注册，未注册时仅使用网页主题。
 }
 
 const project = "zhuu8546-beep/Tomato-Novel-Read"
@@ -119,6 +121,9 @@ func (a *application) dispatch(ctx context.Context, q request) (any, error) {
 		return a.export.start(a.library.root, a.library.engine.binary, q)
 	case "folder":
 		return nil, a.export.openFolder()
+	case "storage":
+		// 只允许打开既定的应用数据目录，页面无法传入任意文件或网址。
+		return nil, exec.Command("/usr/bin/open", a.library.root).Run()
 	case "shelf":
 		return a.library.shelf(), nil
 	case "open":
@@ -129,6 +134,11 @@ func (a *application) dispatch(ctx context.Context, q request) (any, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	switch q.Action {
+	case "appearance":
+		if a.applyAppearance != nil {
+			a.applyAppearance(q.Theme)
+		}
+		return nil, nil
 	case "init":
 		if data, err := os.ReadFile(a.progress); err == nil && json.Valid(data) {
 			return json.RawMessage(data), nil
