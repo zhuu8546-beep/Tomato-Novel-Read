@@ -47,7 +47,11 @@ def prepare():
         folder.mkdir(exist_ok=True, parents=True)
     code = (ROOT / "ui/reader.js").read_text(encoding="utf-8")
     html = (ROOT / "ui/reader.html").read_text(encoding="utf-8")
-    version = re.search(r"const version='v(\d+\.\d+\.\d+)'", code).group(1)
+    # 发布前验证入口和版本，避免误用缺失界面资源的旧模板。
+    versions = re.findall(r"const version='v(\d+\.\d+\.\d+)'", code)
+    if len(versions) != 1 or html.count("/*SCRIPT*/") != 1:
+        raise ValueError("Tomato-Novel-Read 的版本号和界面脚本入口必须唯一")
+    version = versions[0]
     ref = os.getenv("GITHUB_REF", "")
     if ref.startswith("refs/tags/") and ref != "refs/tags/v" + version:
         raise ValueError("版本号与 Git 标签不一致")

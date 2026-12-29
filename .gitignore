@@ -8,6 +8,10 @@ __pycache__/
 *.log
 /Books/
 /Catalogs/
+/Exports/
+/WebView/
+/runtime-*/
+/catalog-*.json
 /reading.json*
 /config.yml
 *.jsonl

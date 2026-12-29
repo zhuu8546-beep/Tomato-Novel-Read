@@ -104,7 +104,7 @@ internal static class App
     }
 }
 
-/// <summary>轻读桌面窗口。内嵌界面只与当前进程通信，书籍文本不作为 HTML 或脚本执行。</summary>
+/// <summary>Tomato-Novel-Read 桌面阅读窗口。内嵌界面只与当前进程通信，书籍文本不作为 HTML 或脚本执行。</summary>
 internal sealed class ReaderWindow:Form
 {
     private readonly Library library;
