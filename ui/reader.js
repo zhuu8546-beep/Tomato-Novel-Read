@@ -47,7 +47,7 @@ function call(action,params={}){
   // macOS 由应用自身的回环服务处理，随应用退出而关闭。
   fetch('./api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request)})
    .then(response=>response.json()).then(receive)
-   .catch(()=>receive({seq,error:'阅读服务已断开，请重新打开岚页书房。'}));
+   .catch(()=>receive({seq,error:'阅读服务已断开，请重新打开Tomato-Novel-Read。'}));
  });
 }
 let toastTimer;
@@ -371,7 +371,7 @@ byId('download').onclick=()=>{
  if(!running&&book){
   byId('first').value=1;byId('last').value=book.chapters.length;
   byId('first').max=byId('last').max=book.chapters.length;
-  byId('report').textContent=exportStatus.output?'上次下载\n'+exportStatus.output:'默认下载整本，保存在下载文件夹的「岚页书房」中。';
+  byId('report').textContent=exportStatus.output?'上次下载\n'+exportStatus.output:'默认下载整本，保存在下载文件夹的「Tomato-Novel-Read」中。';
  }
  for(const id of [...exportControls,'startExport'])byId(id).disabled=running||!book;
  byId('exportBox').showModal();

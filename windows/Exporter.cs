@@ -21,7 +21,7 @@ internal sealed class Exporter : IDisposable
         string downloads=Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders",
             "{374DE290-123F-4565-9164-39C4925E467B}",null) as string;
         if(String.IsNullOrWhiteSpace(downloads))downloads=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads");
-        destination=Path.Combine(Environment.ExpandEnvironmentVariables(downloads),"岚页书房");
+        destination=Path.Combine(Environment.ExpandEnvironmentVariables(downloads),"Tomato-Novel-Read");
     }
 
     /// <summary>返回当前导出状态和实际保存位置，使用同一把锁保证界面读到一致的进度。</summary>

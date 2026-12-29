@@ -78,7 +78,7 @@ func (a *application) version(ctx context.Context) string {
 	if err != nil {
 		return ""
 	}
-	req.Header.Set("User-Agent", "LanyeReader/1.0")
+	req.Header.Set("User-Agent", "TomatoNovelRead/1.0")
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return ""
@@ -91,7 +91,7 @@ func (a *application) version(ctx context.Context) string {
 	if res.StatusCode != 200 || json.NewDecoder(io.LimitReader(res.Body, 2<<20)).Decode(&release) != nil || !stableTag.MatchString(release.Tag) {
 		return ""
 	}
-	asset := "Lanye-macOS-" + runtime.GOARCH + ".zip"
+	asset := "Tomato-Novel-Read-macOS-" + runtime.GOARCH + ".zip"
 	root := "https://github.com/" + project + "/releases/"
 	link := root + "tag/" + release.Tag
 	for _, file := range release.Assets {

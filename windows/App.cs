@@ -14,11 +14,11 @@ using Map=System.Collections.Generic.Dictionary<string,object>;
 /// <summary>桌面入口。将自己的依赖与下载器副本部署到当前用户目录，原下载器及书籍只读。</summary>
 internal static class App
 {
-    internal static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LanyeReader");
+    internal static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TomatoNovelRead");
     private const string Runtime="runtime-2.4.16";
     internal static string Folder {get{return Path.Combine(Root,Runtime);}}
     /// <summary>允许读者指定已有下载器目录，缺省时查找本程序同级或上一级的书库。</summary>
-    private const string LegacyFolderVariable="LANYE_LIBRARY";
+    private const string LegacyFolderVariable="TOMATO_READER_LIBRARY";
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool SetProcessDPIAware();
@@ -62,11 +62,11 @@ internal static class App
     private static void Main()
     {
         bool first;
-        using(var mutex=new Mutex(true,@"Local\LanyeReaderDesktop",out first))
+        using(var mutex=new Mutex(true,@"Local\TomatoNovelReadDesktop",out first))
         {
             if(!first)
             {
-                IntPtr existing=FindWindow(null,"岚页书房");
+                IntPtr existing=FindWindow(null,"Tomato-Novel-Read");
                 if(existing!=IntPtr.Zero){ShowWindowAsync(existing,9);SetForegroundWindow(existing);}
                 return;
             }
@@ -81,7 +81,7 @@ internal static class App
                 Application.SetCompatibleTextRenderingDefault(false);
                 StartWindow();
             }
-            catch(Exception e){MessageBox.Show("无法启动阅读器。\n"+e.GetBaseException().Message,"岚页书房");}
+            catch(Exception e){MessageBox.Show("无法启动阅读器。\n"+e.GetBaseException().Message,"Tomato-Novel-Read");}
         }
     }
 
@@ -114,7 +114,7 @@ internal sealed class ReaderWindow:Form
     /// <summary>传入共享书库，按显示器可用区域选择初始大小，小窗口允许收起侧栏。窗口销毁由入口管理。</summary>
     internal ReaderWindow(Library service)
     {
-        library=service; Text="岚页书房";
+        library=service; Text="Tomato-Novel-Read";
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition=FormStartPosition.CenterScreen;
         Rectangle area=Screen.PrimaryScreen.WorkingArea;

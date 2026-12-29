@@ -1,4 +1,4 @@
-# 岚页书房 · Lanye Reader
+# Tomato-Novel-Read
 
 Windows 和 macOS 桌面阅读器。输入书籍 ID 或粘贴分享文案即可阅读，可按章节续读、切换主题，也可以主动下载电子书。
 

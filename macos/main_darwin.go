@@ -1,4 +1,4 @@
-// 岚页书房的 macOS 原生宿主。使用系统 AppKit 和 WebKit，书库任务在独立协程运行。
+// Tomato-Novel-Read的 macOS 原生宿主。使用系统 AppKit 和 WebKit，书库任务在独立协程运行。
 package main
 
 import (
@@ -50,7 +50,7 @@ func menu(app objc.ID) {
 		title    string
 		commands [][3]string
 	}{
-		{"岚页书房", [][3]string{{"关闭窗口", "performClose:", "w"}, {"退出岚页书房", "terminate:", "q"}}},
+		{"Tomato-Novel-Read", [][3]string{{"关闭窗口", "performClose:", "w"}, {"退出Tomato-Novel-Read", "terminate:", "q"}}},
 		{"编辑", [][3]string{{"撤销", "undo:", "z"}, {"剪切", "cut:", "x"}, {"复制", "copy:", "c"}, {"粘贴", "paste:", "v"}, {"全选", "selectAll:", "a"}}},
 	} {
 		entry := send(class("NSMenuItem"), "new")
@@ -70,7 +70,7 @@ func show(address string, cleanup func()) error {
 	defer send(pool, "drain")
 	app := send(class("NSApplication"), "sharedApplication")
 	send(app, "setActivationPolicy:", 0)
-	delegate, err := objc.RegisterClass("LanyeReaderDelegate", objc.GetClass("NSObject"), nil, nil, []objc.MethodDef{
+	delegate, err := objc.RegisterClass("TomatoNovelReadDelegate", objc.GetClass("NSObject"), nil, nil, []objc.MethodDef{
 		{Cmd: objc.RegisterName("applicationShouldTerminateAfterLastWindowClosed:"), Fn: func(self objc.ID, cmd objc.SEL, application objc.ID) bool { return true }},
 		{Cmd: objc.RegisterName("applicationWillTerminate:"), Fn: func(self objc.ID, cmd objc.SEL, notification objc.ID) { cleanup() }},
 	})
@@ -84,7 +84,7 @@ func show(address string, cleanup func()) error {
 	const buffered = 2
 	frame := rect{Size: size{Width: 1120, Height: 740}}
 	window := send(send(class("NSWindow"), "alloc"), "initWithContentRect:styleMask:backing:defer:", frame, styles, buffered, false)
-	send(window, "setTitle:", stringObject("岚页书房"))
+	send(window, "setTitle:", stringObject("Tomato-Novel-Read"))
 	send(window, "setContentMinSize:", size{Width: 740, Height: 480})
 	send(window, "setReleasedWhenClosed:", false)
 	configuration := send(class("WKWebViewConfiguration"), "new")
@@ -122,8 +122,8 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	root := filepath.Join(home, "Library", "Application Support", "LanyeReader")
-	old := os.Getenv("LANYE_LIBRARY")
+	root := filepath.Join(home, "Library", "Application Support", "TomatoNovelRead")
+	old := os.Getenv("TOMATO_READER_LIBRARY")
 	if old == "" {
 		old = filepath.Join(home, "Downloads", "TomatoNovelDownloader")
 	}
@@ -146,7 +146,7 @@ func run() error {
 func main() {
 	if err := run(); err != nil {
 		alert := send(class("NSAlert"), "new")
-		send(alert, "setMessageText:", stringObject("无法启动岚页书房"))
+		send(alert, "setMessageText:", stringObject("无法启动Tomato-Novel-Read"))
 		send(alert, "setInformativeText:", stringObject(err.Error()))
 		send(alert, "runModal")
 	}

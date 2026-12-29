@@ -61,7 +61,7 @@ def prepare():
 def windows():
     """利用 .NET Framework 编译仅含公开依赖和阅读器资源的 x64 程序。需在 Windows 上执行，编译错误上抛。"""
     compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-    target = DIST / "Lanye-Windows-x64.exe"
+    target = DIST / "Tomato-Novel-Read-Windows-x64.exe"
     engine = dependency("windows")
     args = [str(compiler), "/nologo", "/utf8output", "/codepage:65001", "/optimize+",
             "/platform:x64", "/target:winexe", "/win32icon:windows/reader.ico", f"/out:{target}"]
@@ -81,12 +81,12 @@ def windows():
 
 def macos(arch, version):
     """按架构交叉编译 macOS AppKit 宿主，保留 ZIP 内可执行位。在 Mac 构建机执行临时签名和校验。"""
-    app = BUILD / arch / "岚页书房.app"
+    app = BUILD / arch / "Tomato-Novel-Read.app"
     contents = app / "Contents"
     bin_dir, resources = contents / "MacOS", contents / "Resources"
     for folder in (bin_dir, resources):
         folder.mkdir(parents=True, exist_ok=True)
-    exe, engine = bin_dir / "LanyeReader", bin_dir / "ReaderEngine"
+    exe, engine = bin_dir / "TomatoNovelRead", bin_dir / "ReaderEngine"
     env = dict(os.environ, GOOS="darwin", GOARCH=arch, CGO_ENABLED="0")
     subprocess.run(["go", "build", "-mod=readonly", "-trimpath", "-ldflags=-s -w",
                     "-o", str(exe), "."], cwd=ROOT / "macos", env=env, check=True)
@@ -95,8 +95,8 @@ def macos(arch, version):
     shutil.copyfile(ROOT / "macos/reader.icns", resources / "reader.icns")
     for name in ("reader.html", "LICENSES.txt"):
         shutil.copyfile(BUILD / name, resources / name)
-    info = dict(CFBundleName="岚页书房", CFBundleDisplayName="岚页书房",
-                CFBundleIdentifier="io.github.zhuu8546-beep.LanyeReader",
+    info = dict(CFBundleName="Tomato-Novel-Read", CFBundleDisplayName="Tomato-Novel-Read",
+                CFBundleIdentifier="io.github.zhuu8546-beep.TomatoNovelRead",
                 CFBundleExecutable=exe.name, CFBundlePackageType="APPL",
                 CFBundleIconFile="reader.icns", CFBundleShortVersionString=version,
                 CFBundleVersion=version, LSMinimumSystemVersion="14.0",
@@ -107,7 +107,7 @@ def macos(arch, version):
         for path in (engine, app):
             subprocess.run(["codesign", "--force", "--sign", "-", str(path)], check=True)
         subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
-    target = DIST / f"Lanye-macOS-{arch}.zip"
+    target = DIST / f"Tomato-Novel-Read-macOS-{arch}.zip"
     with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for path in sorted(app.rglob("*")):
             if path.is_file():

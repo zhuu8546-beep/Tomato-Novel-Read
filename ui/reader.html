@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;">
-<title>岚页书房</title>
+<title>Tomato-Novel-Read</title>
 <style>
 *{box-sizing:border-box}
 :root{--bg:#f8f7f2;--paper:#fffefb;--bar:#fffefb;--soft:#f0eee7;--text:#282d2c;--muted:#727972;--line:#e4e4dc;--red:#19695c;--strong:#105549;--active:#dbefe6;--green:#347362;--cover:#e2dace;--size:22px;--serif:"SimSun","Songti SC",serif;color-scheme:light}
@@ -22,7 +22,7 @@ small,.quiet{font-size:13px;color:var(--muted)}.flex{display:flex;align-items:ce
 .ellipsis{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 ::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{border-radius:9px;background:color-mix(in srgb,var(--muted) 40%,transparent);border:2px solid transparent;background-clip:padding-box}
 header{height:66px;background:var(--bar);display:flex;align-items:center;border-bottom:1px solid var(--line);padding:0 26px;gap:18px}
-.brand{font-size:20px;letter-spacing:1.5px;font-weight:700;padding:2px;gap:10px}.brand:hover{background:none}
+.brand{font-size:18px;letter-spacing:0.1px;font-weight:700;padding:2px;gap:10px}.brand:hover{background:none}
 .spacer{flex:1}.divider{height:18px;width:1px;background:var(--line)}
 #home{height:calc(100vh - 66px);overflow:auto}
 .wrap{max-width:1170px;margin:0 auto;padding:34px 48px 60px}
@@ -117,12 +117,12 @@ dialog footer{display:flex;gap:10px;justify-content:flex-end;margin-top:22px}
 progress{width:100%;accent-color:var(--green)}
 header button{padding:7px 8px}
 @media(max-width:920px){header{gap:6px;padding:0 12px}header button{font-size:13px}header .brand{font-size:16px}header .divider{display:none}header button .i{display:none}}
-@media(max-width:790px){.brand{font-size:0!important}#backGroup{gap:0}#theme{padding:0 7px}}
+@media(max-width:860px){.brand{font-size:0!important}#backGroup{gap:0}#theme{padding:0 7px}}
 </style>
 </head><body>
 <header>
-<button class="brand" id="brand" title="回到书架">
-<svg viewBox="0 0 64 64" width="36" height="36" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="17" fill="#165650"/><circle cx="43" cy="18" r="6" fill="#f7ce7a"/><path fill="#a4d7c2" d="M10 34L26 13L39 30L45 25L54 34Q42 32 32 40Q22 32 10 34Z"/><path fill="#fff9e9" d="M10 37Q22 36 30.5 43L30.5 53Q22 46 10 46ZM54 37Q42 36 33.5 43L33.5 53Q42 46 54 46Z"/></svg>岚页书房</button>
+<button aria-label="Tomato-Novel-Read" class="brand" id="brand" title="回到书架">
+<svg viewBox="0 0 64 64" width="36" height="36" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="17" fill="#165650"/><circle cx="43" cy="18" r="6" fill="#f7ce7a"/><path fill="#a4d7c2" d="M10 34L26 13L39 30L45 25L54 34Q42 32 32 40Q22 32 10 34Z"/><path fill="#fff9e9" d="M10 37Q22 36 30.5 43L30.5 53Q22 46 10 46ZM54 37Q42 36 33.5 43L33.5 53Q42 46 54 46Z"/></svg>Tomato-Novel-Read</button>
 <div class="flex" id="backGroup" hidden><i class="divider"></i><button id="back" data-symbol="books">书架</button></div>
 <span class="spacer"></span>
 <button id="upgrade" class="quiet" title="检查更新">v1.0.0 · 检查更新</button>
@@ -174,7 +174,7 @@ header button{padding:7px 8px}
 <h3>下载小说</h3><p id="exportTitle" class="ellipsis"></p>
 <div class="flex"><select id="format" aria-label="下载格式"><option value="txt">TXT 纯文本</option><option value="epub">EPUB 电子书</option><option value="pdf">PDF 文档</option><option value="bulk_txt">分章 TXT 文件夹</option></select></div>
 <div class="flex">第<input type="number" id="first" min="1" aria-label="起始章"> 至 <input type="number" id="last" min="1" aria-label="结束章"> 章</div>
-<progress id="meter" hidden></progress><p id="report">保存在系统下载文件夹的「岚页书房」中。</p>
+<progress id="meter" hidden></progress><p id="report">保存在下载目录下的 Tomato-Novel-Read 文件夹中。</p>
 <footer><button id="folder" hidden>打开文件夹</button><button onclick="this.closest('dialog').close()">关闭</button><button id="startExport" class="primary">开始下载</button></footer></dialog>
 <div id="toast" role="status" hidden></div>
 <script>/*SCRIPT*/</script></body></html>

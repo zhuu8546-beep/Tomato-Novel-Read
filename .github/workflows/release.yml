@@ -45,15 +45,15 @@ jobs:
           cd macos && go vet ./... && cd ..
           mkdir -p "$RUNNER_TEMP/reader"
           ditto -x -k dist/*.zip "$RUNNER_TEMP/reader"
-          app="$RUNNER_TEMP/reader/岚页书房.app"
+          app="$RUNNER_TEMP/reader/Tomato-Novel-Read.app"
           codesign --verify --deep --strict "$app"
           "$app/Contents/MacOS/ReaderEngine" --version
-          "$app/Contents/MacOS/LanyeReader" &
+          "$app/Contents/MacOS/TomatoNovelRead" &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in {1..40}; do
             kill -0 "$pid"
-            if test -s "$HOME/Library/Application Support/LanyeReader/reading.json"; then
+            if test -s "$HOME/Library/Application Support/TomatoNovelRead/reading.json"; then
               echo "WebKit connected to the local reader."
               exit 0
             fi
@@ -91,4 +91,4 @@ jobs:
         run: |
           cd dist
           sha256sum *.exe *.zip > SHA256SUMS.txt
-          gh release create "$TAG" *.exe *.zip SHA256SUMS.txt --verify-tag --title "岚页书房 $TAG" --notes-file ../docs/RELEASE.md
+          gh release create "$TAG" *.exe *.zip SHA256SUMS.txt --verify-tag --title "Tomato-Novel-Read $TAG" --notes-file ../docs/RELEASE.md

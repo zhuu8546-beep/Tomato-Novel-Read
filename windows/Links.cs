@@ -9,7 +9,7 @@ using Map=System.Collections.Generic.Dictionary<string,object>;
 internal static class Links
 {
     private const string Project="zhuu8546-beep/Tomato-Novel-Read";
-    private const string Asset="Lanye-Windows-x64.exe";
+    private const string Asset="Tomato-Novel-Read-Windows-x64.exe";
     private static readonly Regex ShortLink=new Regex(@"\Ahttps://(?:www\.)?changdunovel\.com/t/[a-zA-Z0-9_-]{1,96}/?\z",RegexOptions.IgnoreCase);
     /// <summary>只缓存本次检查得到的可信下载地址，绝不把页面输入作为启动命令。</summary>
     private static string download;
@@ -45,7 +45,7 @@ internal static class Links
             using(var client=new HttpClient())
             {
                 client.Timeout=TimeSpan.FromSeconds(7);
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("LanyeReader/1.0");
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("TomatoNovelRead/1.0");
                 var release=Data.Json.Deserialize<Map>(await client.GetStringAsync("https://api.github.com/repos/"+Project+"/releases/latest"));
                 string tag=release.Get("tag_name");
                 if(!Regex.IsMatch(tag,@"^v\d{1,6}\.\d{1,6}\.\d{1,6}$"))return "";

@@ -93,7 +93,7 @@ func saveOutput(directory string, q request, started time.Time) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	base := filepath.Join(home, "Downloads", "岚页书房")
+	base := filepath.Join(home, "Downloads", "Tomato-Novel-Read")
 	if err = os.MkdirAll(base, 0700); err != nil {
 		return "", err
 	}
