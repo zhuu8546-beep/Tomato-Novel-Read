@@ -152,7 +152,7 @@ python3 tools/build.py arm64
 python3 tools/build.py amd64
 ```
 
-[GitHub Actions](https://github.com/zhuu8546-beep/Tomato-Novel-Read/actions/workflows/release.yml) 构建三个平台的文件。Mac 构建机会检查两种架构和临时签名，并在本机架构上验证 WebKit 窗口启动。主分支使用 Apple 芯片，发布标签使用 Intel。
+[GitHub Actions](https://github.com/zhuu8546-beep/Tomato-Novel-Read/actions/workflows/release.yml) 构建三个平台的文件。只修改 README 或文档图片时跳过打包。日常和发布构建在 Intel Mac 上校验两种架构和临时签名，并验证 WebKit 窗口启动。维护者可以在 **Run workflow** 中勾选 **在 Apple 芯片上验证原生窗口启动**，使用 Apple 芯片另行验证。
 
 发布前更新 `ui/reader.js` 中的版本号和 [发布说明](docs/RELEASE.md)，推送对应的 `v主版本.次版本.修订号` 标签后自动创建 Release，并附带三个文件及校验清单。如果首次发布中断，维护者可以推送 `release/v主版本.次版本.修订号` 分支，使用最新工作流重新构建原标签的源码。已有发行版不会被覆盖。
 
